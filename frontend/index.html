@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProjectMind</title>
+
+  <!-- ── Fonts ─────────────────────────────────────────────────────────────── -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- ── CDN Libraries ─────────────────────────────────────────────────────── -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <script src="https://unpkg.com/vue-router@4/dist/vue-router.global.js"></script>
+  <script src="https://unpkg.com/vue-demi"></script>
+  <script src="https://unpkg.com/pinia@2/dist/pinia.iife.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+
+</head>
+
+<body>
+  <div id="app">
+  
+  <!-- ──────────────────────────── Main App Shell ─────────────────────── -->
+  <div class="app-shell" v-if="appStore.currentProject !== null || true">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">✦</div>
+        <div class="brand-name">Project<span>Mind</span></div>
+      </div>
+
+      <!-- Projects -->
+      <div class="sidebar-section">
+        <div class="sidebar-label">Projects</div>
+        <div
+          v-for="project in appStore.projects"
+          :key="project.id"
+          class="project-item"
+          :class="{ active: appStore.currentProjectId === project.id }"
+          @click="appStore.selectProject(project.id)"
+          style="position:relative;"
+        >
+          <div class="project-dot"></div>
+          <span class="truncate" style="flex:1;">{{ project.name }}</span>
+          <div class="project-item-actions" style="display:none;align-items:center;gap:2px;position:absolute;right:4px;">
+            <button
+              style="padding:1px 5px;font-size:10px;border-radius:3px;border:1px solid var(--border-light);color:var(--text-muted);background:transparent;cursor:pointer;"
+              @click.stop="uiStore.openModal('newProject', { edit: project })"
+              title="Edit project"
+            >✎</button>
+            <button
+              style="padding:1px 5px;font-size:10px;border-radius:3px;border:1px solid var(--border-light);color:var(--text-muted);background:transparent;cursor:pointer;"
+              @click.stop="uiStore.openModal('confirmDelete', { type: 'project', id: project.id, label: project.name })"
+              title="Delete project"
+            >✕</button>
+          </div>
+        </div>
+        <button class="btn-new-project" @click="uiStore.openModal('newProject')">
+          <span>＋</span>
+          <span>New Project</span>
+        </button>
+      </div>
+
+      <div class="divider" style="margin:12px 10px;"></div>
+
+      <!-- Team Members -->
+      <div class="sidebar-section" v-if="appStore.currentProject">
+        <div class="sidebar-label" style="display:flex;align-items:center;justify-content:space-between;padding-right:8px;">
+          Team
+          <button class="btn btn-ghost btn-sm" @click="uiStore.openModal('addMember')" style="padding:2px 6px;font-size:11px;">＋</button>
+        </div>
+        <div v-for="member in appStore.members" :key="member.id" class="member-chip" style="padding-right:4px;">
+          <div class="member-avatar">{{ initials(member.name) }}</div>
+          <span class="truncate" style="flex:1;">{{ member.name }}</span>
+          <span style="font-size:10px;color:var(--text-muted);margin-right:4px;">{{ member.role.slice(0,3) }}</span>
+          <button
+            style="padding:1px 4px;font-size:10px;color:var(--text-muted);border:none;background:transparent;cursor:pointer;border-radius:3px;flex-shrink:0;"
+            @click.stop="uiStore.openModal('addMember', { edit: member })"
+            title="Edit member">✎</button>
+          <button
+            style="padding:1px 4px;font-size:10px;color:var(--rose);border:none;background:transparent;cursor:pointer;border-radius:3px;flex-shrink:0;"
+            @click.stop="uiStore.openModal('confirmDelete', { type: 'member', id: member.id, label: member.name })"
+            title="Remove member">✕</button>
+        </div>
+        <div v-if="!appStore.members.length" class="text-muted" style="font-size:12px;padding:6px 10px;">No members yet</div>
+      </div>
+
+      <!-- Footer: sprint info -->
+      <div class="sidebar-footer" v-if="appStore.currentProject">
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase;">Active Sprint</div>
+        <div v-if="appStore.activeSprint" style="font-size:12px;color:var(--text-primary);">
+          {{ appStore.activeSprint.name }}
+          <div style="margin-top:4px;">
+            <div class="progress-bar-wrap" style="width:100%;height:5px;">
+              <div class="progress-bar-fill" :style="{ width: appStore.activeSprint.velocity_pct + '%' }"></div>
+            </div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:3px;">
+              {{ appStore.activeSprint.done_points }}/{{ appStore.activeSprint.total_points }} pts
+            </div>
+          </div>
+        </div>
+        <div v-else style="font-size:12px;color:var(--text-muted);">No active sprint</div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+
+      <!-- Top nav bar -->
+      <nav class="topnav">
+        <button
+          class="tab-btn"
+          :class="{ active: currentTab === 'board' }"
+          @click="currentTab = 'board'"
+        >
+          <span class="tab-icon">⬛</span>
+          Board
+          <span class="ai-badge">AI</span>
+        </button>
+        <button
+          class="tab-btn"
+          :class="{ active: currentTab === 'planner' }"
+          @click="currentTab = 'planner'"
+        >
+          <span class="tab-icon">✦</span>
+          Planner
+          <span class="ai-badge">AI</span>
+        </button>
+        <button
+          class="tab-btn"
+          :class="{ active: currentTab === 'insights' }"
+          @click="currentTab = 'insights'"
+        >
+          <span class="tab-icon">◎</span>
+          Insights
+        </button>
+
+        <div class="topnav-right">
+          <div class="project-badge" v-if="appStore.currentProject" style="display: flex; align-items: center; gap: 4px;">
+            <strong>{{ appStore.currentProject.name }}</strong>
+            <button class="btn btn-ghost btn-sm" style="padding: 0 4px; font-size: 12px; margin-left: 2px;" 
+                    @click="uiStore.openModal('newProject', appStore.currentProject)" title="Edit Project">✎</button>
+          </div>
+          <div class="project-badge" v-else style="color:var(--rose);">No project selected</div>
+          <button class="btn btn-secondary btn-sm" @click="uiStore.openModal('newSprint')" v-if="appStore.currentProject">
+            + Sprint
+          </button>
+          <button class="btn btn-secondary btn-sm" @click="uiStore.openModal('newFeature')" v-if="appStore.currentProject">
+            + Feature
+          </button>
+        </div>
+      </nav>
+
+      <!-- View area -->
+      <div class="view-area">
+        <board-view v-if="currentTab === 'board'" :key="'board'"></board-view>
+        
+        <planner-view v-else-if="currentTab === 'planner'" :key="'planner'"></planner-view>
+        
+        <insights-view v-else :key="'insights'"></insights-view>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Modals ─────────────────────────────────────────────────────────── -->
+  <app-modals />
+
+  <!-- ── Story Drawer ───────────────────────────────────────────────────── -->
+  <story-drawer v-if="uiStore.storyDrawer" />
+
+  <!-- ── Toasts ─────────────────────────────────────────────────────────── -->
+  <div class="toast-container">
+    <transition-group name="fade">
+      <div v-for="toast in uiStore.toasts" :key="toast.id" class="toast" :class="'toast-' + toast.type">
+        <span class="toast-icon">{{ toast.type === 'success' ? '✓' : toast.type === 'error' ? '✕' : 'ℹ' }}</span>
+        <span>{{ toast.message }}</span>
+      </div>
+    </transition-group>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     X-TEMPLATES — Component templates (referenced by JS component files)
+═══════════════════════════════════════════════════════════════════════ -->
+
+<!-- ── Board View ──────────────────────────────────────────────────────── -->
+<script type="text/x-template" id="tpl-board">
+  <div style="display:flex;flex-direction:column;height:100%;overflow:hidden;">
+    <!-- Board header -->
+    <div class="board-header">
+      <span class="board-title">Board</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="badge badge-status-in_progress">{{ inProgressCount }} active</span>
+        <span class="badge badge-status-blocked">{{ blockedCount }} blocked</span>
+      </div>
+      <div class="board-header-controls">
+        <!-- View toggle -->
+        <div class="view-toggle">
+          <button class="view-btn" :class="{active:view==='kanban'}" @click="view='kanban'">⬛ Kanban</button>
+          <button class="view-btn" :class="{active:view==='backlog'}" @click="view='backlog'">☰ Backlog</button>
+        </div>
+        <!-- AI health check -->
+        <button class="btn btn-ai btn-sm" @click="runHealthCheck" :disabled="aiLoading">
+          <span v-if="!aiLoading">⚡ AI Health</span>
+          <span v-else class="ai-thinking"><span class="ai-spinner"></span> Analysing…</span>
+        </button>
+        <button class="btn btn-primary btn-sm" @click="openNewStory()">+ Story</button>
+      </div>
+    </div>
+
+    <!-- Sprint filter bar -->
+    <div class="sprint-bar">
+      <button class="sprint-tab" :class="{active:!selectedSprint}" @click="selectedSprint=null">All</button>
+      
+      <div v-for="s in appStore.sprints" :key="s.id" style="display:inline-flex; align-items:center; gap:4px;">
+        <button
+          class="sprint-tab"
+          :class="{active:selectedSprint===s.id}"
+          @click="selectedSprint=s.id"
+          style="border-radius:6px 0 0 6px;border-right:none;"
+        >{{ s.name }}</button>
+        <button
+          class="sprint-tab"
+          style="padding:4px 6px;border-radius:0 0 0 0;font-size:11px;border-left:1px solid var(--border);border-right:none;"
+          @click.stop="uiStore.openModal('newSprint', { edit: s })"
+          title="Edit sprint">✎</button>
+        <button
+          class="sprint-tab"
+          style="padding:4px 6px;border-radius:0 6px 6px 0;font-size:11px;color:var(--rose);"
+          @click.stop="uiStore.openModal('confirmDelete', { type: 'sprint', id: s.id, label: s.name })"
+          title="Delete sprint">✕</button>
+      </div>
+    </div>
+
+    <!-- AI Health Panel (if visible) -->
+    <div v-if="healthResult" style="padding:10px 20px 0;flex-shrink:0;">
+      <div class="ai-panel">
+        <div class="ai-panel-header">
+          <div class="ai-dot"></div>
+          AI Health Check — Score: <strong>{{ healthResult.score }}/100</strong>
+          <button class="btn btn-ghost btn-sm" style="margin-left:auto;padding:2px 8px;" @click="healthResult=null">✕</button>
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">{{ healthResult.summary }}</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <div v-for="(s,i) in (healthResult.suggestions||[])" :key="i"
+            style="font-size:12px;color:var(--amber);background:var(--amber-dim);border:1px solid var(--amber);border-radius:6px;padding:4px 10px;">
+            {{ s }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KANBAN VIEW -->
+    <template v-if="view === 'kanban'">
+      <div class="kanban-scroll" v-if="appStore.currentProject">
+        <div class="kanban-board">
+          <div
+            v-for="col in columns"
+            :key="col.status"
+            class="kanban-col"
+            :class="'col-' + col.status"
+          >
+            <div class="kanban-col-header">
+              <div class="col-indicator"></div>
+              <span class="col-title">{{ col.label }}</span>
+              <span class="col-count">{{ storiesByStatus(col.status).length }}</span>
+            </div>
+            <div class="kanban-col-body" :id="'col-' + col.status">
+              <div
+                v-for="story in storiesByStatus(col.status)"
+                :key="story.id"
+                class="story-card"
+                :data-story-id="story.id"
+                @click="openStory(story)"
+                @contextmenu="cycleStatus($event, story)"
+              >
+                <div class="story-card-top">
+                  <div class="story-card-title">{{ story.title }}</div>
+                  <span :class="'badge badge-priority-' + story.priority" style="flex-shrink:0;">{{ story.priority }}</span>
+                </div>
+                <div class="story-card-meta">
+                  <span v-if="story.story_points" class="story-points-chip">{{ story.story_points }}pt</span>
+                  <span v-for="label in story.labels.split(',').filter(l=>l)" :key="label" class="label-chip">{{ label.trim() }}</span>
+                </div>
+                <div class="story-card-footer">
+                  <div class="task-progress">
+                    <div class="progress-bar-wrap">
+                      <div class="progress-bar-fill" :style="{ width: story.task_progress_pct + '%' }"></div>
+                    </div>
+                    <span class="progress-label">{{ story.done_task_count }}/{{ story.task_count }}</span>
+                  </div>
+                  <div class="assignee-mini" v-if="story.assignee_name" :title="story.assignee_name">
+                    {{ initials(story.assignee_name) }}
+                  </div>
+                </div>
+              </div>
+              <button class="card-add-btn" @click.stop="openNewStory(col.status)">＋ Add story</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div v-else class="empty-state">
+        <div class="empty-icon">📋</div>
+        <div class="empty-title">No project selected</div>
+        <div class="empty-desc">Create or select a project from the sidebar to get started.</div>
+      </div>
+    </template>
+
+    <!-- BACKLOG VIEW -->
+    <template v-if="view === 'backlog'">
+      <div class="backlog-view" v-if="appStore.currentProject">
+        <div v-for="feature in appStore.features" :key="feature.id" class="feature-group">
+          <div class="feature-header" @click="toggleFeature(feature.id)">
+            <span class="feature-chevron" :class="{open: openFeatures.includes(feature.id)}">▶</span>
+            <span class="feature-title">{{ feature.title }}</span>
+            <div class="feature-stats">
+              <span :class="'badge badge-moscow-' + feature.moscow">{{ feature.moscow }}</span>
+              <span :class="'badge badge-priority-' + feature.priority">{{ feature.priority }}</span>
+              <span class="badge badge-status-backlog">{{ feature.story_count }} stories</span>
+              <span style="font-size:12px;color:var(--text-muted);">{{ feature.progress_pct }}%</span>
+              <button class="btn btn-ghost btn-sm"
+                style="padding:2px 7px;font-size:11px;margin-left:4px;"
+                @click.stop="uiStore.openModal('newFeature', { edit: feature })"
+                title="Edit feature">✎</button>
+              <button class="btn btn-ghost btn-sm"
+                style="padding:2px 7px;font-size:11px;color:var(--rose);"
+                @click.stop="uiStore.openModal('confirmDelete', { type: 'feature', id: feature.id, label: feature.title })"
+                title="Delete feature">✕</button>
+            </div>
+          </div>
+          <div v-if="openFeatures.includes(feature.id)" class="feature-story-list">
+            <div
+              v-for="story in storiesForFeature(feature.id)"
+              :key="story.id"
+              class="story-row"
+              @click="openStory(story)"
+            >
+              <span :class="'badge badge-status-' + story.status" style="flex-shrink:0;">{{ story.status }}</span>
+              <span class="story-row-title">{{ story.title }}</span>
+              <span class="story-points-chip" v-if="story.story_points">{{ story.story_points }}pt</span>
+              <div class="assignee-mini" v-if="story.assignee_name">{{ initials(story.assignee_name) }}</div>
+              <button
+                class="btn btn-ghost btn-sm"
+                style="padding:1px 6px;font-size:11px;flex-shrink:0;opacity:0;transition:opacity 150ms;"
+                @mouseenter="$event.target.style.opacity=1" @mouseleave="$event.target.style.opacity=0"
+                @click.stop="uiStore.openModal('newStory', { edit: story })"
+                title="Edit story">✎</button>
+              <button
+                class="btn btn-ghost btn-sm"
+                style="padding:1px 6px;font-size:11px;flex-shrink:0;color:var(--rose);opacity:0;transition:opacity 150ms;"
+                @mouseenter="$event.target.style.opacity=1" @mouseleave="$event.target.style.opacity=0"
+                @click.stop="uiStore.openModal('confirmDelete', { type: 'story', id: story.id, label: story.title })"
+                title="Delete story">✕</button>
+            </div>
+            <button class="card-add-btn" style="margin:4px 0 0;" @click.stop="openNewStory(null, feature.id)">＋ Add story</button>
+          </div>
+        </div>
+        <div v-if="!appStore.features.length" class="empty-state">
+          <div class="empty-icon">🗂</div>
+          <div class="empty-title">No features yet</div>
+          <div class="empty-desc">Click "+ Feature" in the top bar to create your first feature.</div>
+        </div>
+      </div>
+    </template>
+  </div>
+</script>
+
+<!-- ── Planner View ─────────────────────────────────────────────────────── -->
+<script type="text/x-template" id="tpl-planner">
+  <div class="planner-layout" style="display:flex; height:100%; width:100%; overflow:hidden;">
+
+    <!-- ── Sessions Sidebar ──────────────────────────────────────────────── -->
+    <div class="planner-sidebar">
+      <div class="planner-sidebar-header" style="width:280px; display:flex; flex-direction:column; border-right:1px solid var(--border); background:var(--bg-elevated); flex-shrink:0;">
+        <span class="planner-sidebar-title">Sessions</span>
+        <button class="btn btn-ghost btn-sm" @click="newSession" style="padding:2px 8px;font-size:12px;" title="New session">＋</button>
+      </div>
+
+      <div class="session-list">
+        <div
+          v-for="s in sessions"
+          :key="s.id"
+          class="session-item"
+          :class="{ active: currentSession && currentSession.id === s.id }"
+          @click="openSession(s)"
+        >
+          <div style="flex:1;min-width:0;">
+            <div class="session-item-title">{{ s.title }}</div>
+            <div class="session-item-date">{{ formatDate(s.created_at) }}</div>
+            <div class="session-imported" v-if="s.imported">✓ Imported to Board</div>
+          </div>
+          <div class="session-item-actions">
+            <button class="session-action-btn" title="Copy session ID" @click.stop="copyMessage(String(s.id))">⎘</button>
+          </div>
+        </div>
+
+        <div v-if="!sessions.length" style="padding:20px 12px;text-align:center;">
+          <div style="font-size:28px;opacity:0.3;margin-bottom:8px;">✦</div>
+          <div style="font-size:12px;color:var(--text-muted);line-height:1.6;">
+            No sessions yet.<br>Click <strong style="color:var(--text-secondary);">＋</strong> or start chatting.
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar footer: project link -->
+      <div style="padding:10px 14px;border-top:1px solid var(--border);flex-shrink:0;" v-if="appStore.currentProject">
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px;font-weight:600;">Linked Project</div>
+        <div style="font-size:12px;color:var(--text-primary);font-weight:500;">{{ appStore.currentProject.name }}</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">{{ appStore.features.length }} features · {{ appStore.stories.length }} stories</div>
+      </div>
+    </div>
+
+    <!-- ── Chat Area ──────────────────────────────────────────────────────── -->
+    <div class="planner-chat" style="flex:1; display:flex; flex-direction:column; min-width:0;">
+
+      <!-- Chat header -->
+      <div class="chat-header">
+        <div style="font-size:22px;line-height:1;">✦</div>
+        <div class="chat-header-info">
+          <div class="chat-header-title">{{ sessionTitle }}</div>
+          <div class="chat-header-sub">
+            Multi-agent pipeline: Analyst → Architect → Estimator → Risk → Narrator
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <!-- Import result summary -->
+          <div v-if="importResult" class="import-result-banner" style="margin:0;padding:6px 12px;">
+            <span style="font-size:16px;">✅</span>
+            <span style="font-size:12px;color:var(--emerald);">
+              {{ importResult.features }}F · {{ importResult.stories }}S · {{ importResult.tasks }}T imported
+            </span>
+          </div>
+          <!-- Import button -->
+          <button
+            v-if="latestPlan && appStore.currentProject && !importResult"
+            class="btn btn-primary btn-sm"
+            @click="importPlan"
+            :disabled="importing"
+          >
+            <span v-if="!importing">⬆ Import to Board</span>
+            <span v-else class="ai-thinking"><span class="ai-spinner"></span> Importing…</span>
+          </button>
+          <div v-if="!appStore.currentProject" style="font-size:11px;color:var(--rose);background:var(--rose-dim);border:1px solid var(--rose);border-radius:6px;padding:4px 8px;">
+            ⚠ Select a project to import
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages scroll container -->
+      <div class="chat-messages" ref="chatMessages">
+
+        <!-- ── Welcome Screen ─────────────────────────────────────────────── -->
+        <div v-if="showWelcome" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:24px;padding:40px 20px;text-align:center;">
+          <div style="font-size:48px;opacity:0.15;line-height:1;">✦</div>
+          <div>
+            <div style="font-family:var(--font-display);font-size:20px;font-weight:800;color:var(--text-primary);margin-bottom:6px;">
+              AI Project Planner
+            </div>
+            <div style="font-size:13px;color:var(--text-muted);max-width:400px;line-height:1.7;">
+              Describe your project in plain language or upload a document.
+              Five AI agents will structure it into a complete project plan.
+            </div>
+          </div>
+          <!-- Quick suggestion bubbles -->
+          <div class="welcome-suggestions">
+            <button
+              v-for="s in SUGGESTIONS"
+              :key="s"
+              class="suggestion-bubble"
+              @click="useSuggestion(s)"
+            >✦ {{ s }}</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+            <div style="font-size:11px;color:var(--text-muted);">or upload a requirements doc</div>
+            <label class="file-upload-label" style="margin:0;">
+              <input type="file" ref="fileInputRef" accept=".txt,.pdf" @change="onFileSelect" style="display:none;" />
+              📎 .txt / .pdf
+            </label>
+          </div>
+        </div>
+
+        <!-- ── Message List ───────────────────────────────────────────────── -->
+        <template v-if="!showWelcome">
+          <template v-for="(msg, i) in messages" :key="i">
+
+            <!-- System message (e.g. import confirmation) -->
+            <div v-if="msg.isSystem" class="msg-system">{{ msg.content }}</div>
+
+            <!-- User message -->
+            <div v-else-if="msg.role === 'user'" class="msg-user">
+              <div class="msg-avatar" style="background:var(--bg-active);border:1px solid var(--border-light);">👤</div>
+              <div>
+                <div class="msg-bubble" :style="msg.isFile ? 'font-style:italic;color:var(--text-muted);' : ''">
+                  {{ msg.content }}
+                </div>
+              </div>
+            </div>
+
+            <!-- AI message -->
+            <div v-else class="msg-ai">
+              <div class="msg-avatar" :style="msg.isError ? 'background:var(--rose-dim);border-color:var(--rose);' : ''">✦</div>
+              <div style="max-width:100%;min-width:0;">
+
+                <!-- Main reply text -->
+                <div class="msg-bubble" :style="msg.isError ? 'border-color:var(--rose);background:var(--rose-dim);color:var(--rose);' : ''">
+                  {{ msg.content }}
+
+                  <!-- ── Plan preview ─────────────────────────────────────── -->
+                  <div v-if="msg.plan && msg.plan.features && msg.plan.features.length" class="plan-preview" style="margin-top:12px;">
+                    <div class="plan-preview-header">
+                      <span class="plan-preview-label">⚡ GENERATED PLAN</span>
+                      <div style="display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:11px;">
+                        <span>{{ msg.plan.features.length }} features</span>
+                        <span>·</span>
+                        <span>{{ totalStories(msg.plan) }} stories</span>
+                        <span>·</span>
+                        <span>{{ totalTasks(msg.plan) }} tasks</span>
+                        <span>·</span>
+                        <span>{{ totalPoints(msg.plan) }} pts</span>
+                      </div>
+                    </div>
+
+                    <!-- MoSCoW summary row -->
+                    <div style="display:flex;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid var(--border);background:var(--bg-void);">
+                      <span style="font-size:10px;color:var(--text-muted);margin-right:4px;">MOSCOW</span>
+                      <span class="badge badge-moscow-must">{{ moscowCounts(msg.plan).must }} must</span>
+                      <span class="badge badge-moscow-should">{{ moscowCounts(msg.plan).should }} should</span>
+                      <span class="badge badge-moscow-could">{{ moscowCounts(msg.plan).could }} could</span>
+                      <span class="badge badge-moscow-wont">{{ moscowCounts(msg.plan).wont }} won't</span>
+                    </div>
+
+                    <!-- Feature rows (expandable) -->
+                    <div v-for="(f, fi) in msg.plan.features" :key="fi">
+                      <div class="plan-feature-title" @click="togglePlanFeature(i * 100 + fi)">
+                        <span class="plan-chevron" :class="{ open: isPlanFeatureOpen(i * 100 + fi) }">▶</span>
+                        <span :class="'badge badge-moscow-' + f.moscow" style="flex-shrink:0;">{{ f.moscow }}</span>
+                        <span :class="'badge badge-priority-' + f.priority" style="flex-shrink:0;">{{ f.priority }}</span>
+                        <span style="font-size:12px;font-weight:600;color:var(--text-primary);flex:1;min-width:0;" class="truncate">{{ f.title }}</span>
+                        <span style="font-size:11px;color:var(--text-muted);flex-shrink:0;">{{ (f.stories || []).length }} stories</span>
+                      </div>
+                      <!-- Expanded stories -->
+                      <div v-if="isPlanFeatureOpen(i * 100 + fi)" class="plan-story-list">
+                        <div v-for="(s, si) in (f.stories || [])" :key="si" class="plan-story-row">
+                          <span class="story-points-chip" v-if="s.story_points">{{ s.story_points }}pt</span>
+                          <span style="flex:1;min-width:0;" class="truncate">{{ s.title }}</span>
+                          <span style="font-size:10px;color:var(--text-muted);flex-shrink:0;">{{ (s.tasks || []).length }} tasks</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Estimation notes -->
+                    <div v-if="msg.estimation_notes" class="estimation-note" style="margin:8px 12px;">
+                      <span>📐</span>
+                      <span>{{ msg.estimation_notes }}</span>
+                    </div>
+                  </div>
+
+                  <!-- ── Risk Warnings ────────────────────────────────────── -->
+                  <div v-if="msg.warnings && msg.warnings.length" class="warning-list">
+                    <div v-for="(w, wi) in msg.warnings" :key="wi" class="warning-item">
+                      <span style="flex-shrink:0;">⚠</span>
+                      <span>{{ w }}</span>
+                    </div>
+                  </div>
+
+                  <!-- ── Analyst Gaps ─────────────────────────────────────── -->
+                  <div v-if="msg.gaps && msg.gaps.length" class="gap-list">
+                    <div v-for="(g, gi) in msg.gaps" :key="gi" class="gap-item">
+                      <span style="flex-shrink:0;">?</span>
+                      <span>{{ g }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Message footer: timestamp + copy -->
+                <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+                  <div class="msg-meta">ProjectMind AI</div>
+                  <button class="msg-copy-btn" @click="copyMessage(msg.content)">⎘ copy</button>
+                </div>
+              </div>
+            </div>
+
+          </template>
+        </template>
+
+        <!-- ── Thinking Indicator ─────────────────────────────────────────── -->
+        <div class="msg-ai" v-if="thinking">
+          <div class="msg-avatar">✦</div>
+          <div>
+            <div class="msg-bubble" style="display:flex;align-items:center;gap:12px;">
+              <div class="typing-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span style="font-size:12px;color:var(--text-muted);">
+                Running: Analyst → Architect → Estimator → Risk → Narrator…
+              </span>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /chat-messages -->
+
+      <!-- ── Input Area ─────────────────────────────────────────────────── -->
+      <div class="chat-input-area">
+        <!-- File chip (when file is selected but not yet uploaded) -->
+        <div v-if="selectedFile" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          <div class="file-chip">
+            <span>📎</span>
+            <span class="file-chip-name">{{ selectedFile.name }}</span>
+            <span style="font-size:10px;color:var(--text-muted);">({{ formatFileSize(selectedFile.size) }})</span>
+            <span class="file-chip-remove" @click="clearFile">✕</span>
+          </div>
+          <button
+            class="btn btn-ai btn-sm"
+            @click="uploadFile"
+            :disabled="uploadLoading || thinking"
+          >
+            <span v-if="!uploadLoading">⚡ Analyse File</span>
+            <span v-else class="ai-thinking"><span class="ai-spinner"></span> Extracting…</span>
+          </button>
+        </div>
+
+        <!-- Text input row -->
+        <div class="chat-input-row">
+          <textarea
+            id="planner-input"
+            class="chat-input"
+            v-model="inputText"
+            placeholder="Describe your project, ask a question, or add requirements…  (Enter to send, Shift+Enter for newline)"
+            @keydown="onInputKeydown"
+            @input="autoResizeInput"
+            rows="1"
+          ></textarea>
+          <button
+            class="chat-send-btn"
+            @click="sendMessage"
+            :disabled="thinking || !inputText.trim()"
+            title="Send (Enter)"
+          >➤</button>
+        </div>
+
+        <!-- Bottom toolbar -->
+        <div class="file-upload-row">
+          <label class="file-upload-label" v-if="!selectedFile">
+            <input type="file" ref="fileInputRef" accept=".txt,.pdf" @change="onFileSelect" style="display:none;" />
+            📎 Upload doc
+          </label>
+          <span style="font-size:11px;color:var(--text-muted);">Supports .txt and .pdf · first 6 000 chars extracted</span>
+          <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+            <span v-if="currentSession" style="font-size:11px;color:var(--text-muted);">
+              Session #{{ currentSession.id }}
+            </span>
+            <button
+              v-if="messages.length"
+              class="btn btn-ghost btn-sm"
+              style="font-size:11px;padding:3px 8px;"
+              @click="newSession"
+            >＋ New session</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /planner-chat -->
+  </div>
+</script>
+
+<!-- ── Insights View ────────────────────────────────────────────────────── -->
+<script type="text/x-template" id="tpl-insights">
+  <div style="display:flex;flex-direction:column;height:100%;overflow:hidden;position:relative;">
+
+    <!-- ── Header bar ──────────────────────────────────────────────────────── -->
+    <div class="board-header">
+      <span class="board-title">Insights</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="badge badge-status-in_progress" v-if="appStore.activeSprint">
+          {{ appStore.activeSprint.name }} active
+        </span>
+      </div>
+      <div class="board-header-controls">
+        <button class="btn btn-secondary btn-sm" @click="openRetroPanel">
+          📋 Retrospective
+        </button>
+        <button class="btn btn-ai btn-sm" @click="loadInsights" :disabled="loading">
+          <span v-if="!loading">⚡ Refresh AI Digest</span>
+          <span v-else class="ai-thinking"><span class="ai-spinner"></span> Generating…</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── No project ───────────────────────────────────────────────────────── -->
+    <div v-if="!appStore.currentProject" class="empty-state" style="flex:1;">
+      <div class="empty-icon">◎</div>
+      <div class="empty-title">No project selected</div>
+      <div class="empty-desc">Select or create a project to view insights and analytics.</div>
+    </div>
+
+    <!-- ── Main scroll area ─────────────────────────────────────────────────── -->
+    <div v-else class="insights-scroll">
+
+      <!-- ── AI Digest ──────────────────────────────────────────────────────── -->
+      <div v-if="aiDigest" class="digest-card" style="position:relative;overflow:hidden;margin-bottom:14px;">
+        <div class="digest-glow"></div>
+        <div class="digest-header">
+          <div class="ai-dot"></div>
+          <span style="font-size:11px;font-weight:700;color:var(--cyan);letter-spacing:0.8px;text-transform:uppercase;">AI Weekly Digest</span>
+          <div style="margin-left:auto;display:flex;align-items:center;gap:10px;">
+            <span style="font-size:11px;color:var(--text-muted);">Health:
+              <strong :style="{ color: healthColor }">{{ aiDigest.health_score }}/100</strong>
+            </span>
+          </div>
+        </div>
+        <div class="digest-text">{{ aiDigest.digest }}</div>
+      </div>
+
+      <!-- Refresh hint when no digest yet -->
+      <div v-else class="refresh-hint" style="margin-bottom:14px;">
+        <span style="font-size:18px;opacity:0.5;">◎</span>
+        <div>
+          <div style="font-size:13px;color:var(--text-primary);font-weight:500;margin-bottom:2px;">No AI digest yet</div>
+          <div style="font-size:12px;">Click <strong style="color:var(--cyan);">⚡ Refresh AI Digest</strong> to get a weekly summary, risk analysis, and improvement suggestions powered by GPT-4o.</div>
+        </div>
+      </div>
+
+      <!-- ── Top metrics row ────────────────────────────────────────────────── -->
+      <div style="margin-bottom:4px;"><div class="insights-section-title">Overview</div></div>
+      <div class="insights-grid-4" style="margin-bottom:20px;">
+        <!-- Points done -->
+        <div class="metric-card">
+          <div class="metric-label">Points Delivered</div>
+          <div class="metric-value emerald">{{ metrics.done_points }}</div>
+          <div class="metric-sub">of {{ metrics.total_points }} · {{ metrics.completion_pct }}%</div>
+          <div class="progress-bar-wrap" style="width:100%;height:4px;margin-top:8px;">
+            <div class="progress-bar-fill" :style="{ width: metrics.completion_pct + '%' }"></div>
+          </div>
+        </div>
+        <!-- Blocked tasks -->
+        <div class="metric-card">
+          <div class="metric-label">Blocked Tasks</div>
+          <div class="metric-value" :class="metrics.blocked_count > 0 ? 'rose' : 'emerald'">
+            {{ metrics.blocked_count }}
+          </div>
+          <div class="metric-sub" :style="{ color: metrics.blocked_count > 0 ? 'var(--rose)' : 'var(--text-muted)' }">
+            {{ metrics.blocked_count > 0 ? 'need immediate attention' : 'nothing blocked ✓' }}
+          </div>
+        </div>
+        <!-- Unassigned stories -->
+        <div class="metric-card">
+          <div class="metric-label">Unassigned Stories</div>
+          <div class="metric-value" :class="metrics.unassigned_count > 3 ? 'amber' : 'cyan'">
+            {{ metrics.unassigned_count }}
+          </div>
+          <div class="metric-sub">{{ metrics.unassigned_count > 0 ? 'stories without an owner' : 'all stories owned ✓' }}</div>
+        </div>
+        <!-- Flow status -->
+        <div class="metric-card">
+          <div class="metric-label">Team Flow</div>
+          <div class="metric-value" style="font-size:22px;font-weight:700;" :style="{ color: effortVarianceLabel.color }">
+            {{ effortVarianceLabel.text }}
+          </div>
+          <div class="metric-sub">{{ metrics.task_breakdown.blocked || 0 }} blocked · {{ metrics.task_breakdown.in_progress || 0 }} active</div>
+        </div>
+      </div>
+
+      <!-- ── Charts row: Status doughnut + Health ring ──────────────────────── -->
+      <div style="margin-bottom:4px;"><div class="insights-section-title">Distribution</div></div>
+      <div class="insights-grid-21" style="margin-bottom:20px;">
+        <!-- Status doughnut -->
+        <div class="chart-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <div class="chart-title" style="margin-bottom:0;">Story Status Breakdown</div>
+            <div style="display:flex;gap:6px;">
+              <span class="badge badge-status-in_progress">{{ metrics.story_breakdown.in_progress || 0 }} active</span>
+              <span class="badge badge-status-done">{{ metrics.story_breakdown.done || 0 }} done</span>
+            </div>
+          </div>
+          <div class="chart-wrap" style="height:200px;">
+            <canvas ref="statusChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Health ring + task breakdown -->
+        <div class="metric-card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;">
+          <div class="metric-label" style="text-align:center;">Project Health Score</div>
+
+          <!-- Animated SVG ring -->
+          <div v-if="aiDigest" class="health-ring-wrap">
+            <svg class="health-ring-svg" viewBox="0 0 100 100" style="width:110px;height:110px;">
+              <!-- Track -->
+              <circle cx="50" cy="50" r="42" fill="none" stroke="var(--bg-active)" stroke-width="9"/>
+              <!-- Filled arc -->
+              <circle cx="50" cy="50" r="42" fill="none"
+                :stroke="healthColor"
+                stroke-width="9"
+                stroke-linecap="round"
+                :stroke-dasharray="RING_CIRC"
+                :stroke-dashoffset="healthDashOffset"
+                transform="rotate(-90 50 50)"
+                style="transition: stroke-dashoffset 900ms cubic-bezier(0.4,0,0.2,1);"
+              />
+            </svg>
+            <div class="health-ring-num" :style="{ color: healthColor }">{{ aiDigest.health_score }}</div>
+            <div class="health-ring-label">/ 100</div>
+          </div>
+          <div v-else style="text-align:center;">
+            <div style="font-size:36px;opacity:0.15;margin-bottom:6px;">◎</div>
+            <div style="font-size:12px;color:var(--text-muted);">Run AI Digest to<br>see health score</div>
+          </div>
+
+          <!-- Task mini breakdown -->
+          <div style="width:100%;display:flex;flex-direction:column;gap:4px;margin-top:4px;">
+            <div v-for="(label, key) in { todo:'To Do', in_progress:'In Progress', review:'Review', done:'Done', blocked:'Blocked' }" :key="key"
+              style="display:flex;align-items:center;gap:8px;">
+              <div style="width:8px;height:8px;border-radius:50%;flex-shrink:0;"
+                :style="{ background: { todo:'var(--violet)', in_progress:'var(--cyan)', review:'var(--amber)', done:'var(--emerald)', blocked:'var(--rose)' }[key] }">
+              </div>
+              <span style="font-size:11px;color:var(--text-secondary);flex:1;">{{ label }}</span>
+              <span style="font-size:11px;font-family:var(--font-mono);color:var(--text-muted);">{{ metrics.task_breakdown[key] || 0 }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Risk Radar + Suggestions ───────────────────────────────────────── -->
+      <div v-if="aiDigest">
+        <div style="margin-bottom:4px;"><div class="insights-section-title">Intelligence</div></div>
+        <div class="insights-grid-21" style="margin-bottom:20px;">
+
+          <!-- Risk Radar -->
+          <div class="risk-card">
+            <div class="section-title"><span>⚠</span> Risk Radar
+              <span style="font-size:10px;color:var(--text-muted);font-weight:400;margin-left:4px;">sorted by severity</span>
+            </div>
+            <div v-if="sortedRisks.length">
+              <div v-for="(r, i) in sortedRisks" :key="i" class="risk-item" style="align-items:flex-start;gap:10px;">
+                <div class="risk-sev-bar" :class="r.severity"></div>
+                <div style="flex:1;">
+                  <div class="risk-msg">{{ r.message }}</div>
+                </div>
+                <span class="risk-sev" :class="'sev-' + r.severity" style="flex-shrink:0;">{{ r.severity }}</span>
+              </div>
+            </div>
+            <div v-else style="font-size:12px;color:var(--emerald);padding:8px 0;display:flex;align-items:center;gap:6px;">
+              <span>✓</span> No risks identified — great work!
+            </div>
+          </div>
+
+          <!-- Suggestions -->
+          <div class="suggestion-card">
+            <div class="section-title"><span>💡</span> Suggestions</div>
+            <div v-for="(s, i) in (aiDigest.suggestions || [])" :key="i" class="suggestion-item">
+              <span class="suggestion-num">{{ i + 1 }}</span>
+              <span class="suggestion-text">{{ s }}</span>
+            </div>
+            <div v-if="!aiDigest.suggestions || !aiDigest.suggestions.length"
+              style="font-size:12px;color:var(--text-muted);padding:8px 0;">
+              No suggestions at this time.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Sprint Velocity ────────────────────────────────────────────────── -->
+      <div v-if="metrics.sprint_metrics && metrics.sprint_metrics.length">
+        <div style="margin-bottom:4px;"><div class="insights-section-title">Sprint Velocity</div></div>
+        <div class="insights-grid-21" style="margin-bottom:20px;">
+          <!-- Velocity bar chart -->
+          <div class="chart-card">
+            <div class="chart-title" style="margin-bottom:14px;">Planned vs Delivered (Points)</div>
+            <div class="chart-wrap" style="height:160px;">
+              <canvas ref="velocityChart"></canvas>
+            </div>
+          </div>
+          <!-- Sprint cards -->
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div v-for="sp in metrics.sprint_metrics" :key="sp.name" class="sprint-card">
+              <div class="sprint-card-header">
+                <div class="sprint-status-dot" :style="{ background: sprintStatusColor(sp.status), boxShadow: '0 0 6px ' + sprintStatusColor(sp.status) }"></div>
+                <span class="sprint-name">{{ sp.name }}</span>
+                <span style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;">{{ sp.status }}</span>
+              </div>
+              <div class="sprint-card-stats">
+                <div class="stat-token">
+                  <span class="stat-token-val" style="color:var(--cyan);">{{ sp.total_points }}</span>
+                  <span class="stat-token-label">Planned</span>
+                </div>
+                <div class="stat-token">
+                  <span class="stat-token-val" style="color:var(--emerald);">{{ sp.done_points }}</span>
+                  <span class="stat-token-label">Done</span>
+                </div>
+                <div class="stat-token">
+                  <span class="stat-token-val" :style="{ color: sp.velocity_pct >= 80 ? 'var(--emerald)' : sp.velocity_pct >= 50 ? 'var(--amber)' : 'var(--rose)' }">
+                    {{ sp.velocity_pct || 0 }}%
+                  </span>
+                  <span class="stat-token-label">Velocity</span>
+                </div>
+              </div>
+              <div class="sprint-mini-bar">
+                <div class="sprint-mini-fill" :style="{ width: (sp.velocity_pct || 0) + '%' }"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Feature Progress ───────────────────────────────────────────────── -->
+      <div v-if="sortedFeatures.length">
+        <div style="margin-bottom:4px;"><div class="insights-section-title">Feature Progress (at-risk first)</div></div>
+        <div class="chart-card" style="margin-bottom:20px;">
+          <div v-for="(f, i) in sortedFeatures" :key="i" class="feature-progress-row">
+            <div class="feature-progress-header">
+              <span :class="'badge badge-moscow-' + f.moscow" style="flex-shrink:0;">{{ f.moscow }}</span>
+              <span :class="'badge badge-priority-' + f.priority" style="flex-shrink:0;">{{ f.priority }}</span>
+              <span class="feature-progress-name">{{ f.name }}</span>
+              <span class="feature-progress-pct" :style="{ color: f.pct >= 80 ? 'var(--emerald)' : f.pct >= 40 ? 'var(--amber)' : 'var(--rose)' }">
+                {{ f.pct }}%
+              </span>
+              <span style="font-size:11px;color:var(--text-muted);">{{ f.done }}/{{ f.total }}</span>
+            </div>
+            <div class="progress-bar-wrap" style="width:100%;height:6px;">
+              <div class="progress-bar-fill"
+                :style="{
+                  width: f.pct + '%',
+                  background: f.pct >= 80 ? 'var(--emerald)' : f.pct >= 40 ? 'var(--amber)' : 'var(--rose)'
+                }">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Team Workload ──────────────────────────────────────────────────── -->
+      <div v-if="sortedWorkload.length">
+        <div style="margin-bottom:4px;"><div class="insights-section-title">Team Workload</div></div>
+        <div class="chart-card" style="margin-bottom:20px;">
+          <div v-for="m in sortedWorkload" :key="m.name" class="workload-row">
+            <div class="workload-avatar">{{ initials(m.name) }}</div>
+            <div class="workload-name-col">{{ m.name }}</div>
+            <div class="workload-track-wrap">
+              <!-- Segmented bar: done (green) | in_progress (cyan) | other (grey) -->
+              <div class="workload-segment-bar">
+                <div class="workload-seg seg-done"
+                  :style="{ width: (m.done / maxWorkload * 100) + '%' }">
+                </div>
+                <div class="workload-seg seg-in_progress"
+                  :style="{ width: (m.in_progress / maxWorkload * 100) + '%' }">
+                </div>
+                <div class="workload-seg seg-other"
+                  :style="{ width: ((m.total - m.done - m.in_progress) / maxWorkload * 100) + '%' }">
+                </div>
+              </div>
+              <div class="workload-counts">
+                <span class="workload-count-chip" style="color:var(--emerald);">✓ {{ m.done }} done</span>
+                <span class="workload-count-chip" style="color:var(--cyan);">◑ {{ m.in_progress }} active</span>
+              </div>
+            </div>
+            <span class="workload-total" :style="{ color: workloadBarColor(m.total, maxWorkload) }">
+              {{ m.total }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /insights-scroll -->
+
+    <!-- ══════════════════════════════════════════════════════════════════════
+         RETROSPECTIVE SLIDE-IN PANEL
+    ══════════════════════════════════════════════════════════════════════ -->
+    <div v-if="showRetroPanel" class="retro-panel">
+      <div class="retro-drawer">
+        <div class="retro-header">
+          <div style="flex:1;">
+            <div style="font-family:var(--font-display);font-size:15px;font-weight:700;">Sprint Retrospective</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">AI-powered retro analysis via GPT-4o</div>
+          </div>
+          <button class="btn-close" @click="closeRetroPanel">✕</button>
+        </div>
+
+        <div class="retro-body">
+          <!-- Sprint selector -->
+          <div class="form-group">
+            <label class="drawer-field-label">Select Sprint</label>
+            <select class="form-select" v-model="selectedRetroSprint">
+              <option :value="null">— Choose a sprint —</option>
+              <option v-for="s in appStore.sprints" :key="s.id" :value="s.id">
+                {{ s.name }} ({{ s.status }})
+              </option>
+            </select>
+          </div>
+
+          <button
+            class="btn btn-ai w-full"
+            @click="runRetrospective"
+            :disabled="!selectedRetroSprint || retroLoading"
+            style="justify-content:center;"
+          >
+            <span v-if="!retroLoading">⚡ Run Retrospective</span>
+            <span v-else class="ai-thinking"><span class="ai-spinner"></span> Agents analysing sprint…</span>
+          </button>
+
+          <!-- Results -->
+          <template v-if="retroResult">
+            <!-- Summary -->
+            <div class="ai-panel">
+              <div class="ai-panel-header"><div class="ai-dot"></div> Sprint Summary</div>
+              <div style="font-size:13px;color:var(--text-secondary);line-height:1.6;">{{ retroResult.summary }}</div>
+            </div>
+
+            <!-- Went well -->
+            <div>
+              <div class="retro-section-title" style="color:var(--emerald);">✅ Went Well</div>
+              <div v-for="(w, i) in (retroResult.went_well || [])" :key="i" class="retro-item">
+                <span class="retro-bullet" style="color:var(--emerald);">✓</span>
+                <span>{{ w }}</span>
+              </div>
+              <div v-if="!retroResult.went_well || !retroResult.went_well.length"
+                style="font-size:12px;color:var(--text-muted);padding:4px 0;">Nothing to report.</div>
+            </div>
+
+            <!-- Went wrong -->
+            <div>
+              <div class="retro-section-title" style="color:var(--rose);">⚠ Went Wrong</div>
+              <div v-for="(w, i) in (retroResult.went_wrong || [])" :key="i" class="retro-item">
+                <span class="retro-bullet" style="color:var(--rose);">✕</span>
+                <span>{{ w }}</span>
+              </div>
+              <div v-if="!retroResult.went_wrong || !retroResult.went_wrong.length"
+                style="font-size:12px;color:var(--text-muted);padding:4px 0;">Nothing to report.</div>
+            </div>
+
+            <!-- Action items -->
+            <div>
+              <div class="retro-section-title" style="color:var(--cyan);">🎯 Action Items</div>
+              <div v-for="(a, i) in (retroResult.action_items || [])" :key="i" class="retro-action-item">
+                <div class="retro-action-title">{{ a.action }}</div>
+                <div class="retro-action-meta">
+                  <span class="retro-owner-chip">{{ a.owner }}</span>
+                  <span :class="'badge badge-priority-' + a.priority">{{ a.priority }}</span>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div class="retro-footer">
+          <button class="btn btn-ghost btn-sm" @click="closeRetroPanel">Close</button>
+          <button
+            v-if="retroResult"
+            class="btn btn-secondary btn-sm"
+            @click="copyRetro"
+            style="margin-left:auto;"
+          >⎘ Copy Retro</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</script>
+
+<!-- ── Modals ────────────────────────────────────────────────────────────── -->
+<script type="text/x-template" id="tpl-modals">
+  <div>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         PROJECT  (create + edit share the same modal via isEditing flag)
+    ════════════════════════════════════════════════════════════════════════ -->
+    <div class="modal-backdrop" v-if="uiStore.modal === 'newProject'" @click.self="uiStore.closeModal()">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">{{ modalTitle }}</span>
+          <button class="btn-close" @click="uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+
+          <div class="form-group">
+            <label class="form-label">Project Name <span style="color:var(--rose)">*</span></label>
+            <input class="form-input" :class="{ 'has-error': errors.name }"
+              v-model="form.name" placeholder="e.g. Mobile App Redesign" maxlength="120" />
+            <div class="field-error" v-if="errors.name">⚠ {{ errors.name }}</div>
+            <div class="char-counter" :class="{ warn: form.name.length > 90, over: form.name.length > 120 }">
+              {{ form.name.length }}/120
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea class="form-textarea" v-model="form.description"
+              placeholder="What is this project about? Who will use it?" rows="3"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Success Goal</label>
+            <textarea class="form-textarea" v-model="form.goal"
+              placeholder="What does success look like? e.g. Ship v1 with 500 beta users by Q3"
+              style="min-height:60px;" rows="2"></textarea>
+          </div>
+
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" @click="uiStore.closeModal()">Cancel</button>
+          <button class="btn btn-primary" @click="submitProject" :disabled="!form.name.trim()">
+            {{ isEditing ? 'Save Changes' : 'Create Project' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         FEATURE  (create + edit)
+    ════════════════════════════════════════════════════════════════════════ -->
+    <div class="modal-backdrop" v-if="uiStore.modal === 'newFeature'" @click.self="uiStore.closeModal()">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">{{ modalTitle }}</span>
+          <button class="btn-close" @click="uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+
+          <div class="form-group">
+            <label class="form-label">Feature Title <span style="color:var(--rose)">*</span></label>
+            <input class="form-input" :class="{ 'has-error': errors.title }"
+              v-model="form.title" placeholder="e.g. User Authentication & Authorisation" maxlength="200" />
+            <div class="field-error" v-if="errors.title">⚠ {{ errors.title }}</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea class="form-textarea" v-model="form.description"
+              placeholder="What capabilities does this feature provide?" rows="3"></textarea>
+          </div>
+
+          <!-- MoSCoW pill selector -->
+          <div class="form-group">
+            <label class="form-label">MoSCoW Classification</label>
+            <div class="moscow-grid">
+              <button v-for="m in ['must','should','could','wont']" :key="m"
+                type="button"
+                class="moscow-pill"
+                :class="['badge-moscow-' + m, { selected: form.moscow === m }]"
+                @click="form.moscow = m">
+                {{ { must: 'Must Have', should: 'Should Have', could: 'Could Have', wont: "Won't Have" }[m] }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Priority pill selector -->
+          <div class="form-group">
+            <label class="form-label">Priority</label>
+            <div class="priority-grid">
+              <button v-for="p in ['critical','high','medium','low']" :key="p"
+                type="button"
+                class="priority-pill"
+                :class="[p, { selected: form.priority === p }]"
+                @click="form.priority = p">
+                {{ p.charAt(0).toUpperCase() + p.slice(1) }}
+              </button>
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" @click="uiStore.closeModal()">Cancel</button>
+          <button class="btn btn-primary" @click="submitFeature" :disabled="!form.title.trim()">
+            {{ isEditing ? 'Save Feature' : 'Create Feature' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         STORY  (create + edit)  — large modal with AI assist
+    ════════════════════════════════════════════════════════════════════════ -->
+    <div class="modal-backdrop" v-if="uiStore.modal === 'newStory'" @click.self="uiStore.closeModal()">
+      <div class="modal modal-lg">
+        <div class="modal-header">
+          <span class="modal-title">{{ modalTitle }}</span>
+          <div class="ai-badge" style="margin-left:8px;" v-if="!isEditing">⚡ AI Assist</div>
+          <button class="btn-close" style="margin-left:auto;" @click="uiStore.closeModal()">✕</button>
+        </div>
+
+        <div class="modal-body">
+
+          <!-- Title -->
+          <div class="form-group">
+            <label class="form-label">Story Title <span style="color:var(--rose)">*</span></label>
+            <input class="form-input" :class="{ 'has-error': errors.title }"
+              v-model="form.title"
+              placeholder="As a [user], I can [action] so that [benefit]"
+              maxlength="200" />
+            <div class="field-error" v-if="errors.title">⚠ {{ errors.title }}</div>
+          </div>
+
+          <!-- Feature + Sprint row -->
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Feature <span style="color:var(--rose)">*</span></label>
+              <select class="form-select" :class="{ 'has-error': errors.feature_id }"
+                v-model="form.feature_id">
+                <option :value="null" disabled>— Select a feature —</option>
+                <option v-for="f in appStore.features" :key="f.id" :value="f.id">
+                  {{ f.title }}
+                </option>
+              </select>
+              <div class="field-error" v-if="errors.feature_id">⚠ {{ errors.feature_id }}</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Sprint</label>
+              <select class="form-select" v-model="form.sprint_id">
+                <option :value="null">— No sprint —</option>
+                <option v-for="s in appStore.sprints" :key="s.id" :value="s.id">{{ s.name }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Priority + Status row -->
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Priority</label>
+              <div class="priority-grid">
+                <button v-for="p in ['critical','high','medium','low']" :key="p"
+                  type="button" class="priority-pill" :class="[p, { selected: form.priority === p }]"
+                  @click="form.priority = p">
+                  {{ p.charAt(0).toUpperCase() + p.slice(1) }}
+                </button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Status</label>
+              <select class="form-select" v-model="form.story_status">
+                <option v-for="s in STORY_STATUSES" :key="s.value" :value="s.value">{{ s.label }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Story Points pill picker -->
+          <div class="form-group">
+            <label class="form-label">Story Points
+              <button v-if="!isEditing" type="button" class="btn btn-ai btn-sm"
+                style="margin-left:8px;padding:2px 8px;font-size:11px;"
+                @click="generateTasksFromTitle"
+                :disabled="aiLoading || !form.title.trim()"
+                title="AI suggests tasks (generated after save)">
+                <span v-if="!aiLoading">⚡ AI Tasks</span>
+                <span v-else class="ai-thinking"><span class="ai-spinner"></span></span>
+              </button>
+            </label>
+            <div class="point-grid">
+              <button v-for="opt in POINT_OPTIONS" :key="opt.value"
+                type="button" class="point-pill"
+                :class="{ selected: form.story_points === opt.value }"
+                :title="opt.label"
+                @click="form.story_points = opt.value">
+                {{ opt.value === 0 ? '?' : opt.value }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Assignee visual picker -->
+          <div class="form-group">
+            <label class="form-label">Assignee
+              <button v-if="!isEditing && appStore.members.length" type="button"
+                class="btn btn-ai btn-sm"
+                style="margin-left:8px;padding:2px 8px;font-size:11px;"
+                @click="suggestAssigneeForNew"
+                :disabled="aiLoading || !form.title.trim()">
+                <span v-if="!aiLoading">✦ AI Pick</span>
+                <span v-else class="ai-thinking"><span class="ai-spinner"></span></span>
+              </button>
+            </label>
+            <div class="assignee-grid">
+              <button type="button" class="assignee-chip" :class="{ selected: form.assignee_id === null }"
+                @click="form.assignee_id = null">
+                <div class="assignee-chip-avatar">—</div>
+                Unassigned
+              </button>
+              <button v-for="m in appStore.members" :key="m.id" type="button"
+                class="assignee-chip" :class="{ selected: form.assignee_id === m.id }"
+                @click="form.assignee_id = m.id">
+                <div class="assignee-chip-avatar">{{ initials(m.name) }}</div>
+                {{ m.name }}
+              </button>
+            </div>
+            <!-- AI assignee suggestion -->
+            <div v-if="assigneeSuggest" class="modal-ai-block" style="margin-top:8px;">
+              <div class="modal-ai-header"><div class="ai-dot"></div> AI Recommendation</div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">
+                <strong style="color:var(--text-primary);">{{ assigneeSuggest.recommended_name }}</strong>
+                — {{ assigneeSuggest.reason }}
+              </div>
+              <button class="btn btn-primary btn-sm" @click="applyAssigneeSuggestion">Apply</button>
+              <button class="btn btn-ghost btn-sm" style="margin-left:6px;" @click="assigneeSuggest = null">Dismiss</button>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea class="form-textarea" v-model="form.description"
+              placeholder="Additional context, background, or technical notes…" rows="3"></textarea>
+          </div>
+
+          <!-- Acceptance Criteria with AI generation -->
+          <div class="form-group">
+            <label class="form-label">Acceptance Criteria
+              <button v-if="!isEditing" type="button" class="btn btn-ai btn-sm"
+                style="margin-left:8px;padding:2px 8px;font-size:11px;"
+                @click="generateACFromTitle"
+                :disabled="aiLoading || !form.title.trim()">
+                <span v-if="!aiLoading">✦ Generate</span>
+                <span v-else class="ai-thinking"><span class="ai-spinner"></span></span>
+              </button>
+            </label>
+            <!-- AI-generated AC preview -->
+            <div v-if="acSuggestion" class="modal-ai-block" style="margin-bottom:8px;">
+              <div class="modal-ai-header"><div class="ai-dot"></div> AI Generated Criteria</div>
+              <div class="modal-ai-text">{{ acSuggestion }}</div>
+              <div style="display:flex;gap:6px;margin-top:8px;">
+                <button class="btn btn-primary btn-sm"
+                  @click="form.acceptance_criteria = acSuggestion; acSuggestion = ''">Use This</button>
+                <button class="btn btn-ghost btn-sm" @click="acSuggestion = ''">Dismiss</button>
+              </div>
+            </div>
+            <textarea class="form-textarea" v-model="form.acceptance_criteria"
+              placeholder="- Given [context], when [action], then [outcome]&#10;- ..."
+              rows="4"></textarea>
+          </div>
+
+          <!-- Labels -->
+          <div class="form-group">
+            <label class="form-label">Labels</label>
+            <input class="form-input" v-model="form.labels" placeholder="frontend, auth, bug, api" />
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
+              <span v-for="tag in ['frontend','backend','api','bug','auth','design','testing','infra']" :key="tag"
+                style="font-size:10px;padding:2px 7px;border-radius:99px;background:var(--bg-active);color:var(--text-muted);border:1px solid var(--border);cursor:pointer;"
+                @click="form.labels = form.labels ? form.labels + ', ' + tag : tag">
+                + {{ tag }}
+              </span>
+            </div>
+          </div>
+
+          <!-- AI suggested tasks preview (created on save) -->
+          <div v-if="aiTaskSuggestions.length" class="form-group">
+            <div class="modal-section-label">AI Suggested Tasks <span style="color:var(--cyan);">(will be created with story)</span></div>
+            <div v-for="(t, i) in aiTaskSuggestions" :key="i" class="suggested-task-row">
+              <span class="suggested-task-title">{{ t.title }}</span>
+              <span class="suggested-task-est" v-if="t.estimate_h">~{{ t.estimate_h }}h</span>
+              <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:11px;" @click="removeTask(i)">✕</button>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="modal-footer">
+          <span v-if="aiTaskSuggestions.length" style="font-size:11px;color:var(--cyan);margin-right:auto;">
+            + {{ aiTaskSuggestions.length }} AI task{{ aiTaskSuggestions.length > 1 ? 's' : '' }} will be created
+          </span>
+          <button class="btn btn-ghost" @click="uiStore.closeModal()">Cancel</button>
+          <button class="btn btn-primary" @click="submitStory"
+            :disabled="!form.title.trim() || !form.feature_id">
+            {{ isEditing ? 'Save Story' : 'Create Story' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         SPRINT  (create + edit)
+    ════════════════════════════════════════════════════════════════════════ -->
+    <div class="modal-backdrop" v-if="uiStore.modal === 'newSprint'" @click.self="uiStore.closeModal()">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">{{ modalTitle }}</span>
+          <button class="btn-close" @click="uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+
+          <div class="form-group">
+            <label class="form-label">Sprint Name <span style="color:var(--rose)">*</span></label>
+            <input class="form-input" :class="{ 'has-error': errors.name }"
+              v-model="form.name" placeholder="e.g. Sprint 1 — Foundation" maxlength="100" />
+            <div class="field-error" v-if="errors.name">⚠ {{ errors.name }}</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Sprint Goal</label>
+            <input class="form-input" v-model="form.sprint_goal"
+              placeholder="What should the team achieve this sprint?" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Start Date</label>
+              <input class="form-input" type="date" v-model="form.start_date"
+                :class="{ 'has-error': errors.start_date }" />
+              <div class="field-error" v-if="errors.start_date">⚠ {{ errors.start_date }}</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">End Date</label>
+              <input class="form-input" type="date" v-model="form.end_date"
+                :class="{ 'has-error': errors.end_date }" />
+              <div class="field-error" v-if="errors.end_date">⚠ {{ errors.end_date }}</div>
+            </div>
+          </div>
+
+          <!-- Status (edit mode only) -->
+          <div class="form-group" v-if="isEditing">
+            <label class="form-label">Status</label>
+            <div style="display:flex;gap:8px;">
+              <button v-for="s in SPRINT_STATUSES" :key="s.value" type="button"
+                class="priority-pill"
+                :class="{
+                  selected: form.sprint_status === s.value,
+                  critical: s.value === 'active',
+                  medium:   s.value === 'planned',
+                  low:      s.value === 'completed'
+                }"
+                style="flex:1;"
+                @click="form.sprint_status = s.value">
+                {{ s.label }}
+              </button>
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" @click="uiStore.closeModal()">Cancel</button>
+          <button class="btn btn-primary" @click="submitSprint" :disabled="!form.name.trim()">
+            {{ isEditing ? 'Save Sprint' : 'Create Sprint' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         TEAM MEMBER  (add + edit)
+    ════════════════════════════════════════════════════════════════════════ -->
+    <div class="modal-backdrop" v-if="uiStore.modal === 'addMember'" @click.self="uiStore.closeModal()">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">{{ modalTitle }}</span>
+          <button class="btn-close" @click="uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+
+          <!-- Avatar preview + emoji picker -->
+          <div class="form-group">
+            <label class="form-label">Avatar</label>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="width:44px;height:44px;border-radius:50%;background:var(--bg-active);border:2px solid var(--border-light);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">
+                {{ form.avatar || initials(form.name || '?') }}
+              </div>
+              <div class="emoji-grid">
+                <button v-for="e in ['🧑‍💻','👩‍💻','👨‍💻','🧑‍🎨','👩‍🎨','🧑‍🔬','🧑‍💼','👩‍💼','🦸','🧙','🎯','⚡']"
+                  :key="e" type="button"
+                  class="emoji-btn" :class="{ picked: form.avatar === e }"
+                  @click="form.avatar = (form.avatar === e ? '' : e)">
+                  {{ e }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Name <span style="color:var(--rose)">*</span></label>
+              <input class="form-input" :class="{ 'has-error': errors.name }"
+                v-model="form.name" placeholder="e.g. Alex Johnson" maxlength="100" />
+              <div class="field-error" v-if="errors.name">⚠ {{ errors.name }}</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input class="form-input" :class="{ 'has-error': errors.email }"
+                type="email" v-model="form.email" placeholder="alex@company.com" />
+              <div class="field-error" v-if="errors.email">⚠ {{ errors.email }}</div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Role</label>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <button v-for="r in ROLES" :key="r" type="button"
+                class="point-pill" :class="{ selected: form.role === r }"
+                @click="form.role = r" style="min-width:unset;width:auto;padding:5px 12px;">
+                {{ r }}
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Skills <span style="font-size:10px;color:var(--text-muted);">(comma-separated — used for AI assignee matching)</span></label>
+            <input class="form-input" v-model="form.skills"
+              placeholder="python, react, devops, testing, design" />
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
+              <span v-for="sk in ['python','javascript','react','typescript','devops','testing','design','ios','android','data']" :key="sk"
+                style="font-size:10px;padding:2px 7px;border-radius:99px;background:var(--bg-active);color:var(--text-muted);border:1px solid var(--border);cursor:pointer;"
+                @click="form.skills = form.skills ? form.skills + ', ' + sk : sk">
+                + {{ sk }}
+              </span>
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" @click="uiStore.closeModal()">Cancel</button>
+          <button class="btn btn-primary" @click="submitMember" :disabled="!form.name.trim()">
+            {{ isEditing ? 'Save Member' : 'Add to Team' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         DELETE CONFIRMATION  — opened via uiStore.openModal('confirmDelete', { type, id, label })
+    ════════════════════════════════════════════════════════════════════════ -->
+    <div class="modal-backdrop" v-if="uiStore.modal === 'confirmDelete'" @click.self="uiStore.closeModal()">
+      <div class="modal" style="max-width:420px;">
+        <div class="modal-header">
+          <span class="modal-title" style="color:var(--rose);">⚠ Confirm Delete</span>
+          <button class="btn-close" @click="uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="delete-warning">
+            <span class="delete-warning-icon">🗑</span>
+            <div class="delete-warning-text">{{ deleteConfirmText }}</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" @click="uiStore.closeModal()">Cancel</button>
+          <button class="btn btn-danger" @click="confirmDelete">Delete Permanently</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</script>
+
+<!-- ── Story Drawer ──────────────────────────────────────────────────────── -->
+<script type="text/x-template" id="tpl-story-drawer">
+  <div>
+    <div class="drawer-backdrop" @click="close"></div>
+    <div class="drawer">
+      <div class="drawer-header">
+        <div class="drawer-title-wrap">
+          <div class="drawer-title">{{ story.title }}</div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:6px;">
+            <span :class="'badge badge-status-' + story.status">{{ story.status }}</span>
+            <span :class="'badge badge-priority-' + story.priority">{{ story.priority }}</span>
+            <span v-if="story.story_points" class="story-points-chip">{{ story.story_points }} pts</span>
+          </div>
+        </div>
+        <button class="btn-close" @click="close">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- Status update -->
+        <div>
+          <div class="drawer-field-label">Update Status</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button
+              v-for="s in STATUSES" :key="s.val"
+              class="btn btn-sm"
+              :class="story.status === s.val ? 'btn-primary' : 'btn-secondary'"
+              @click="updateStatus(s.val)"
+            >{{ s.label }}</button>
+          </div>
+        </div>
+
+        <!-- Assignee -->
+        <div class="form-group">
+          <label class="drawer-field-label">Assignee</label>
+          <select class="form-select" :value="story.assignee_id" @change="updateAssignee($event.target.value)">
+            <option :value="null">— Unassigned —</option>
+            <option v-for="m in appStore.members" :key="m.id" :value="m.id">{{ m.name }}</option>
+          </select>
+        </div>
+
+        <!-- Description -->
+        <div v-if="story.description">
+          <div class="drawer-field-label">Description</div>
+          <div class="drawer-field-value">{{ story.description }}</div>
+        </div>
+
+        <!-- Acceptance Criteria -->
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+            <span class="drawer-field-label">Acceptance Criteria</span>
+            <button class="btn btn-ai btn-sm" @click="generateAC" :disabled="aiLoading">
+              <span v-if="!aiLoading">⚡ Generate AC</span>
+              <span v-else class="ai-thinking"><span class="ai-spinner"></span></span>
+            </button>
+          </div>
+          <div class="ac-block" v-if="story.acceptance_criteria">{{ story.acceptance_criteria }}</div>
+          <div class="ac-block" v-else style="color:var(--text-muted);">No acceptance criteria yet. Click "Generate AC" to auto-generate.</div>
+        </div>
+
+        <!-- Tasks -->
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+            <span class="drawer-field-label">Tasks ({{ story.done_task_count }}/{{ story.task_count }})</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-ai btn-sm" @click="suggestTasks" :disabled="aiLoading">⚡ Suggest</button>
+              <button class="btn btn-secondary btn-sm" @click="addTaskMode = !addTaskMode">+ Add</button>
+            </div>
+          </div>
+          <div class="task-list">
+            <div v-for="task in tasks" :key="task.id" class="task-row-item">
+              <div
+                class="task-checkbox"
+                :class="{done: task.status === 'done'}"
+                @click="toggleTask(task)"
+              >
+                <span v-if="task.status === 'done'" style="color:#fff;font-size:10px;">✓</span>
+              </div>
+              <span class="task-text" :style="{ textDecoration: task.status === 'done' ? 'line-through' : 'none', color: task.status === 'done' ? 'var(--text-muted)' : 'var(--text-primary)' }">
+                {{ task.title }}
+              </span>
+              <span class="task-hrs" v-if="task.estimate_h">{{ task.estimate_h }}h</span>
+              <span style="font-size:11px;" :style="{ color: task.status === 'blocked' ? 'var(--rose)' : 'var(--text-muted)' }">{{ task.status }}</span>
+            </div>
+          </div>
+          <!-- Quick add task -->
+          <div v-if="addTaskMode" style="margin-top:6px;display:flex;gap:6px;">
+            <input class="form-input" v-model="newTaskTitle" placeholder="Task title…" style="flex:1;" @keydown.enter="quickAddTask" />
+            <button class="btn btn-primary btn-sm" @click="quickAddTask">Add</button>
+            <button class="btn btn-ghost btn-sm" @click="addTaskMode=false;newTaskTitle=''">✕</button>
+          </div>
+        </div>
+
+        <!-- AI suggested tasks -->
+        <div v-if="suggestedTasks.length" class="ai-panel">
+          <div class="ai-panel-header"><div class="ai-dot"></div> AI Suggested Tasks</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <div v-for="(t,i) in suggestedTasks" :key="i"
+              style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg-base);border:1px solid var(--border);border-radius:6px;">
+              <span style="font-size:12px;flex:1;color:var(--text-primary);">{{ t.title }}</span>
+              <span style="font-size:11px;color:var(--text-muted);">{{ t.estimate_h }}h</span>
+              <button class="btn btn-ai btn-sm" style="padding:3px 8px;" @click="acceptTask(t)">+ Add</button>
+            </div>
+          </div>
+          <button class="btn btn-ghost btn-sm" style="margin-top:8px;" @click="suggestedTasks=[]">Dismiss</button>
+        </div>
+
+        <!-- AI Assignee suggestion -->
+        <div>
+          <button class="btn btn-ai btn-sm" @click="suggestAssignee" :disabled="aiLoading">⚡ Suggest Assignee</button>
+          <div v-if="assigneeSuggestion" class="ai-panel" style="margin-top:8px;">
+            <div class="ai-panel-header"><div class="ai-dot"></div> Recommendation</div>
+            <div style="font-size:13px;color:var(--text-primary);font-weight:600;">{{ assigneeSuggestion.recommended_name }}</div>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">{{ assigneeSuggestion.reason }}</div>
+            <button class="btn btn-ai btn-sm" style="margin-top:8px;" @click="applyAssignee">Apply</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <select class="form-select" style="flex:1;max-width:160px;" :value="story.sprint_id" @change="updateSprint($event.target.value)">
+          <option :value="null">No Sprint</option>
+          <option v-for="s in appStore.sprints" :key="s.id" :value="s.id">{{ s.name }}</option>
+        </select>
+        <button class="btn btn-danger btn-sm" @click="deleteStory">Delete Story</button>
+      </div>
+    </div>
+  </div>
+  </script>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     JAVASCRIPT — Load component files then boot the app
+═══════════════════════════════════════════════════════════════════════ -->
+<!-- <script src="components/ProjectSidebar.js"></script> -->
+<script src="components/Board.js"></script>
+<script src="components/Planner.js"></script>
+<script src="components/Insights.js"></script>
+<script src="components/Modals.js"></script>
+<script src="components/StoryDrawer.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
